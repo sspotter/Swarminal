@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BridgeMind-PTY — AI Agent Orchestration Desktop IDE</title>
+  <meta name="description" content="BridgeMind-PTY is the next-generation agent-orchestration desktop IDE. Run Claude, Codex, Gemini, and more in a resizable grid of real PTY terminals — all without leaving your workspace." />
+  <meta property="og:title" content="BridgeMind-PTY — AI Agent Orchestration" />
+  <meta property="og:description" content="Orchestrate CLI coding agents in a resizable terminal grid. One click to launch Claude, Codex, Pi, Antigravity and more." />
+  <meta property="og:image" content="hero-app.png" />
+  <link rel="icon" type="image/png" href="Logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ── RESET & TOKENS ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #050a14;
+      --bg2:       #080f1e;
+      --surface:   rgba(12,22,44,.75);
+      --border:    rgba(0,220,255,.14);
+      --border2:   rgba(0,220,255,.28);
+      --cyan:      #00dcff;
+      --cyan-dim:  rgba(0,220,255,.15);
+      --violet:    #a855f7;
+      --violet-dim:rgba(168,85,247,.15);
+      --gold:      #f5a623;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --amber:     #f59e0b;
+      --text:      #e2eaf8;
+      --text-muted:#8ea1c0;
+      --text-dim:  #475e84;
+      --radius:    14px;
+      --radius-lg: 22px;
+      --font:      'Outfit', sans-serif;
+      --mono:      'JetBrains Mono', monospace;
+      --glow-c:    0 0 40px rgba(0,220,255,.25), 0 0 80px rgba(0,220,255,.08);
+      --glow-v:    0 0 40px rgba(168,85,247,.25), 0 0 80px rgba(168,85,247,.08);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg2); }
+    ::-webkit-scrollbar-thumb { background: rgba(0,220,255,.35); border-radius: 3px; }
+
+    /* ── ANIMATED GRID BG ── */
+    .grid-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(0,220,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,220,255,.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 100%);
+    }
+
+    .glow-orb {
+      position: fixed; pointer-events: none; z-index: 0; border-radius: 50%; filter: blur(120px); opacity: 0.25;
+    }
+    .orb-1 { width: 600px; height: 600px; background: #00dcff; top: -100px; left: 50%; transform: translateX(-50%); }
+    .orb-2 { width: 500px; height: 500px; background: #a855f7; top: 40%; right: -100px; }
+    .orb-3 { width: 600px; height: 600px; background: #0077ff; bottom: 10%; left: -100px; }
+
+    section, header, footer, nav { position: relative; z-index: 1; }
+
+    /* ── NAV ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 clamp(1.2rem, 5vw, 4rem); height: 70px;
+      background: rgba(5,10,20,.85);
+      backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em;
+      color: var(--text); text-decoration: none;
+    }
+    .nav-brand img { width: 36px; height: 36px; border-radius: 10px; box-shadow: 0 0 15px rgba(0,220,255,.3); }
+    .nav-links {
+      display: flex; align-items: center; gap: 2rem;
+      list-style: none;
+    }
+    .nav-links a {
+      color: var(--text-muted); font-size: .92rem; font-weight: 500; text-decoration: none;
+      transition: color .2s ease, text-shadow .2s ease;
+    }
+    .nav-links a:hover { color: var(--cyan); text-shadow: 0 0 10px rgba(0,220,255,.4); }
+    .nav-cta {
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      color: #fff; font-weight: 700; font-size: .88rem; letter-spacing: .02em;
+      border: none; border-radius: 10px; padding: .6rem 1.4rem;
+      cursor: pointer; text-decoration: none;
+      box-shadow: 0 0 25px rgba(0,220,255,.35);
+      transition: all .25s ease;
+    }
+    .nav-cta:hover { transform: translateY(-2px); box-shadow: 0 6px 30px rgba(0,220,255,.55); }
+
+    /* ── HERO ── */
+    #hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 120px clamp(1.2rem, 5vw, 4rem) 40px;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--violet-dim); border: 1px solid rgba(168,85,247,.4);
+      border-radius: 99px; padding: .4rem 1.2rem;
+      font-size: .82rem; font-weight: 700; letter-spacing: .08em;
+      color: #d8b4fe; text-transform: uppercase;
+      margin-bottom: 1.8rem;
+      box-shadow: 0 0 20px rgba(168,85,247,.2);
+      animation: fadeUp .6s both;
+    }
+    .hero-badge .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #c084fc;
+      box-shadow: 0 0 10px #c084fc;
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: .4; transform: scale(.7); }
+    }
+    h1 {
+      font-size: clamp(2.8rem, 7vw, 5.8rem);
+      font-weight: 900; line-height: 1.06;
+      letter-spacing: -.04em;
+      background: linear-gradient(135deg, #ffffff 15%, var(--cyan) 55%, var(--violet) 95%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      max-width: 980px;
+      animation: fadeUp .7s .1s both;
+    }
+    .hero-sub {
+      font-size: clamp(1.05rem, 2vw, 1.3rem);
+      color: var(--text-muted); max-width: 720px; margin: 1.6rem auto 0;
+      font-weight: 400; line-height: 1.75;
+      animation: fadeUp .7s .2s both;
+    }
+    .hero-actions {
+      display: flex; flex-wrap: wrap; gap: 1.2rem; justify-content: center;
+      margin-top: 2.8rem;
+      animation: fadeUp .7s .3s both;
+    }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: .75rem;
+      background: linear-gradient(135deg, var(--cyan) 0%, #0077ff 55%, var(--violet) 100%);
+      color: #fff; font-weight: 800; font-size: 1.1rem; letter-spacing: .01em;
+      border: none; border-radius: var(--radius); padding: 1rem 2.6rem;
+      cursor: pointer; text-decoration: none;
+      box-shadow: 0 0 35px rgba(0,220,255,.45), 0 4px 40px rgba(0,119,255,.3);
+      transition: all .25s cubic-bezier(.2,.8,.2,1); position: relative; overflow: hidden;
+    }
+    .btn-primary:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 8px 50px rgba(0,220,255,.65); }
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: .6rem;
+      background: rgba(12,22,44,.6); color: var(--text);
+      border: 1px solid var(--border2); border-radius: var(--radius);
+      padding: 1rem 2.2rem; font-weight: 600; font-size: 1.05rem;
+      cursor: pointer; text-decoration: none; transition: all .25s;
+      backdrop-filter: blur(10px);
+    }
+    .btn-secondary:hover {
+      border-color: var(--cyan); color: var(--cyan);
+      background: var(--cyan-dim);
+      box-shadow: 0 0 25px rgba(0,220,255,.2);
+    }
+    .hero-version {
+      margin-top: 1rem;
+      font-size: .82rem; color: var(--text-dim);
+      font-family: var(--mono);
+      animation: fadeUp .7s .35s both;
+    }
+
+    /* HERO APP SCREENSHOT */
+    .hero-screenshot {
+      margin-top: 4rem; width: 100%; max-width: 1180px;
+      animation: fadeUp .9s .4s both;
+      position: relative;
+    }
+    .hero-screenshot-frame {
+      position: relative;
+      border-radius: var(--radius-lg);
+      padding: 3px;
+      background: linear-gradient(135deg, rgba(0,220,255,.6), rgba(168,85,247,.4) 50%, rgba(0,220,255,.1));
+      box-shadow: 0 40px 140px rgba(0,0,0,.85), 0 0 80px rgba(0,220,255,.15);
+    }
+    .hero-screenshot img {
+      width: 100%; border-radius: calc(var(--radius-lg) - 2px);
+      display: block; background: #0b1120;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── STATS BAR ── */
+    .stats-bar {
+      display: flex; flex-wrap: wrap;
+      justify-content: center;
+      margin: 5rem auto 0;
+      max-width: 980px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      backdrop-filter: blur(25px);
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.4);
+    }
+    .stat-item {
+      flex: 1; min-width: 160px;
+      padding: 2.2rem 1.5rem;
+      text-align: center;
+      border-right: 1px solid var(--border);
+      transition: background .25s ease;
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-item:hover { background: var(--cyan-dim); }
+    .stat-num {
+      font-size: 2.4rem; font-weight: 900; letter-spacing: -.04em;
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stat-label { font-size: .82rem; color: var(--text-muted); margin-top: .35rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+
+    /* ── SECTION COMMON ── */
+    .section {
+      padding: clamp(5rem, 10vw, 9rem) clamp(1.2rem, 5vw, 4rem);
+      max-width: 1240px; margin: 0 auto;
+    }
+    .section-label {
+      display: inline-flex; align-items: center; gap: .6rem;
+      font-size: .8rem; font-weight: 800; letter-spacing: .14em;
+      text-transform: uppercase; color: var(--cyan);
+      margin-bottom: 1.2rem;
+    }
+    .section-label::before, .section-label::after {
+      content: ''; flex: 1; height: 1px; background: var(--border2);
+      min-width: 28px;
+    }
+    h2 {
+      font-size: clamp(2rem, 4.5vw, 3.4rem);
+      font-weight: 800; letter-spacing: -.03em; line-height: 1.15;
+      color: var(--text);
+    }
+    h2 .accent { color: var(--cyan); text-shadow: 0 0 25px rgba(0,220,255,.35); }
+    h2 .accent-v { color: var(--violet); text-shadow: 0 0 25px rgba(168,85,247,.35); }
+    .section-desc {
+      font-size: 1.1rem; color: var(--text-muted);
+      max-width: 640px; margin-top: 1.2rem; line-height: 1.8;
+    }
+
+    /* ── FEATURE CARDS ── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 1.5rem; margin-top: 3.5rem;
+    }
+    .feat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 2rem;
+      backdrop-filter: blur(20px);
+      transition: all .35s cubic-bezier(.2,.8,.2,1);
+      position: relative; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .feat-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent, var(--cyan)), transparent);
+      opacity: 0; transition: opacity .35s ease;
+    }
+    .feat-card:hover {
+      border-color: var(--border2);
+      transform: translateY(-6px);
+      box-shadow: 0 20px 50px rgba(0,0,0,.5), 0 0 30px rgba(0,220,255,.08);
+    }
+    .feat-card:hover::before { opacity: 1; }
+    .feat-icon {
+      width: 48px; height: 48px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; margin-bottom: 1.2rem;
+      background: var(--cyan-dim); border: 1px solid rgba(0,220,255,.3);
+    }
+    .feat-icon.violet { background: var(--violet-dim); border-color: rgba(168,85,247,.3); }
+    .feat-icon.gold   { background: rgba(245,166,35,.15); border-color: rgba(245,166,35,.3); }
+    .feat-icon.green  { background: rgba(34,197,94,.15);  border-color: rgba(34,197,94,.3); }
+    .feat-icon.red    { background: rgba(239,68,68,.15);  border-color: rgba(239,68,68,.3); }
+    .feat-title { font-size: 1.15rem; font-weight: 700; margin-bottom: .6rem; color: #fff; }
+    .feat-desc  { font-size: .92rem; color: var(--text-muted); line-height: 1.7; flex-grow: 1; }
+    .feat-tags  { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1.4rem; }
+    .tag {
+      font-size: .72rem; font-weight: 700; letter-spacing: .06em;
+      text-transform: uppercase; padding: .25rem .65rem;
+      border-radius: 99px;
+      background: var(--cyan-dim); color: var(--cyan);
+      border: 1px solid rgba(0,220,255,.25);
+    }
+    .tag.v { background: var(--violet-dim); color: #c084fc; border-color: rgba(168,85,247,.25); }
+    .tag.g { background: rgba(34,197,94,.15);  color: #4ade80;  border-color: rgba(34,197,94,.25); }
+    .tag.a { background: rgba(245,166,35,.15); color: #fbbf24;  border-color: rgba(245,166,35,.25); }
+
+    /* ── SCREENSHOT SECTION ── */
+    .screenshots-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem; margin-top: 3.5rem;
+    }
+    @media (max-width: 820px) { .screenshots-row { grid-template-columns: 1fr; } }
+    .ss-card {
+      border-radius: var(--radius-lg); overflow: hidden;
+      border: 1px solid var(--border2);
+      position: relative;
+      background: #0d1527;
+      box-shadow: 0 25px 70px rgba(0,0,0,.6);
+      transition: transform .35s ease, box-shadow .35s ease;
+    }
+    .ss-card:hover {
+      transform: scale(1.02);
+      box-shadow: 0 35px 90px rgba(0,0,0,.7), 0 0 50px rgba(0,220,255,.15);
+    }
+    .ss-card img { width: 100%; display: block; }
+    .ss-label {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 1rem 1.2rem;
+      background: linear-gradient(transparent, rgba(5,10,20,.95) 40%);
+      font-size: .88rem; font-weight: 600; color: #fff;
+    }
+
+    /* ── KEYBOARD SHORTCUTS GRID ── */
+    .shortcuts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: .9rem; margin-top: 3rem;
+    }
+    .shortcut-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: .75rem 1.1rem;
+      transition: all .2s ease;
+    }
+    .shortcut-row:hover { border-color: var(--border2); background: rgba(12,22,44,.95); transform: translateY(-2px); }
+    kbd {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(0,220,255,.12); border: 1px solid rgba(0,220,255,.3);
+      border-bottom: 2px solid rgba(0,220,255,.5);
+      color: var(--cyan); font-family: var(--mono); font-size: .75rem; font-weight: 700;
+      border-radius: 6px; padding: .2rem .55rem; white-space: nowrap;
+    }
+    .sc-label { font-size: .85rem; color: var(--text-muted); font-weight: 500; }
+
+    /* ── TERMINAL DEMO ── */
+    .terminal-demo {
+      background: #0b111d; border: 1px solid var(--border2);
+      border-radius: var(--radius-lg); padding: 2rem 1.8rem 1.8rem;
+      font-family: var(--mono); font-size: .9rem; line-height: 1.85;
+      margin-top: 3rem; overflow: hidden; position: relative;
+      box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 40px rgba(0,220,255,.08);
+    }
+    .terminal-demo::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 42px;
+      background: #111a2d; border-bottom: 1px solid var(--border);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+    .term-dots {
+      position: absolute; top: 15px; left: 18px;
+      display: flex; gap: 8px; z-index: 1;
+    }
+    .term-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .term-dot.r { background: #ef4444; }
+    .term-dot.y { background: #f59e0b; }
+    .term-dot.g { background: #22c55e; }
+    .term-title {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      font-size: .78rem; color: var(--text-muted); z-index: 1; font-weight: 600;
+    }
+    .term-body { margin-top: 1.8rem; }
+    .t-prompt { color: var(--cyan); font-weight: 700; }
+    .t-cmd    { color: #fff; font-weight: 600; }
+    .t-out    { color: var(--text-muted); }
+    .t-success{ color: #4ade80; }
+    .t-cursor { display: inline-block; width: 9px; height: 1.15em; background: var(--cyan); vertical-align: text-bottom; animation: blink 1s step-end infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+    /* ── AGENT CARDS ── */
+    .agents-row {
+      display: flex; flex-wrap: wrap; gap: 1.2rem; margin-top: 3rem;
+    }
+    .agent-card {
+      flex: 1; min-width: 170px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.5rem 1.6rem;
+      text-align: center; transition: all .3s ease;
+      backdrop-filter: blur(15px);
+    }
+    .agent-card:hover { border-color: var(--border2); transform: translateY(-4px); box-shadow: 0 15px 40px rgba(0,0,0,.4); }
+    .agent-icon { font-size: 2.2rem; margin-bottom: .6rem; }
+    .agent-name { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .agent-status {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: .75rem; color: #4ade80; margin-top: .4rem; font-weight: 600;
+    }
+    .agent-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; }
+
+    /* ── DOWNLOAD SECTION ── */
+    #download {
+      background: radial-gradient(ellipse 90% 70% at 50% 100%, rgba(0,220,255,.1) 0%, transparent 70%),
+                  radial-gradient(ellipse 60% 40% at 85% 20%, rgba(168,85,247,.08) 0%, transparent 60%),
+                  var(--bg2);
+      border-top: 1px solid var(--border);
+    }
+    .download-inner {
+      max-width: 860px; margin: 0 auto;
+      text-align: center; padding: clamp(5rem, 10vw, 9rem) clamp(1.2rem, 5vw, 4rem);
+    }
+    .download-card {
+      background: var(--surface); border: 1px solid var(--border2);
+      border-radius: var(--radius-lg); padding: 3.2rem 2.5rem;
+      backdrop-filter: blur(25px);
+      margin-top: 3rem; position: relative; overflow: hidden;
+      box-shadow: 0 30px 90px rgba(0,0,0,.7), 0 0 60px rgba(0,220,255,.1);
+    }
+    .download-card::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(0,220,255,.05) 0%, rgba(168,85,247,.05) 100%);
+      pointer-events: none;
+    }
+    .download-version {
+      display: inline-flex; align-items: center; gap: .6rem;
+      background: rgba(34,197,94,.15); border: 1px solid rgba(34,197,94,.35);
+      color: #4ade80; border-radius: 99px;
+      font-size: .85rem; font-weight: 700; letter-spacing: .08em;
+      padding: .4rem 1.1rem; margin-bottom: 1.5rem;
+    }
+    .download-title { font-size: 1.9rem; font-weight: 800; margin-bottom: .6rem; color: #fff; }
+    .download-subtitle { font-size: 1rem; color: var(--text-muted); margin-bottom: 2.2rem; }
+    .download-info {
+      display: flex; flex-wrap: wrap; gap: 2rem; justify-content: center;
+      margin: 1.8rem 0 2.2rem; font-size: .88rem; color: var(--text-muted); font-weight: 500;
+    }
+    .download-info span { display: flex; align-items: center; gap: .5rem; }
+    .btn-download {
+      display: inline-flex; align-items: center; gap: .85rem;
+      background: linear-gradient(135deg, var(--cyan) 0%, #0077ff 55%, var(--violet) 100%);
+      color: #fff; font-weight: 800; font-size: 1.25rem; letter-spacing: .01em;
+      border: none; border-radius: var(--radius); padding: 1.15rem 3.2rem;
+      cursor: pointer; text-decoration: none;
+      box-shadow: 0 0 45px rgba(0,220,255,.5), 0 10px 50px rgba(0,119,255,.35);
+      transition: all .3s cubic-bezier(.2,.8,.2,1); position: relative; overflow: hidden;
+    }
+    .btn-download:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 0 70px rgba(0,220,255,.7), 0 15px 60px rgba(0,119,255,.5); }
+    .dl-icon { font-size: 1.4rem; }
+
+    /* ── ARCHITECTURE TIMELINE ── */
+    .timeline { margin-top: 3.5rem; position: relative; padding-left: 2.2rem; }
+    .timeline::before {
+      content: ''; position: absolute; left: 8px; top: 0; bottom: 0;
+      width: 2px; background: linear-gradient(to bottom, var(--cyan), var(--violet));
+      border-radius: 1px;
+    }
+    .tl-item { position: relative; margin-bottom: 2.2rem; }
+    .tl-dot {
+      position: absolute; left: -2.2rem; top: .35rem;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--cyan); border: 3px solid var(--bg);
+      box-shadow: 0 0 12px rgba(0,220,255,.7);
+    }
+    .tl-dot.done { background: var(--violet); box-shadow: 0 0 12px rgba(168,85,247,.7); }
+    .tl-label { font-size: .78rem; font-weight: 800; letter-spacing: .08em; color: var(--cyan); text-transform: uppercase; margin-bottom: .3rem; }
+    .tl-label.done { color: #c084fc; }
+    .tl-title { font-size: 1.1rem; font-weight: 700; margin-bottom: .35rem; color: #fff; }
+    .tl-desc  { font-size: .9rem; color: var(--text-muted); line-height: 1.65; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 3.5rem clamp(1.2rem, 5vw, 4rem);
+      text-align: center;
+      background: var(--bg2);
+    }
+    .footer-brand {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      font-size: 1.2rem; font-weight: 800; color: var(--text); margin-bottom: 1rem;
+    }
+    .footer-brand img { width: 32px; border-radius: 8px; }
+    .footer-links { display: flex; gap: 2rem; justify-content: center; flex-wrap: wrap; margin-bottom: 1.8rem; }
+    .footer-links a { font-size: .9rem; color: var(--text-muted); text-decoration: none; transition: color .2s; font-weight: 500; }
+    .footer-links a:hover { color: var(--cyan); }
+    .footer-copy { font-size: .82rem; color: var(--text-dim); line-height: 1.8; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 700px) {
+      .nav-links { display: none; }
+      .stats-bar { flex-direction: column; }
+      .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
+      .stat-item:last-child { border-bottom: none; }
+    }
+
+    /* ── SCROLL ANIMATIONS ── */
+    .reveal {
+      opacity: 0; transform: translateY(30px);
+      transition: opacity .65s ease, transform .65s ease;
+    }
+    .reveal.visible { opacity: 1; transform: none; }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <div class="glow-orb orb-1"></div>
+  <div class="glow-orb orb-2"></div>
+  <div class="glow-orb orb-3"></div>
+
+  <!-- ── NAV ── -->
+  <nav>
+    <a class="nav-brand" href="#">
+      <img src="Logo.png" alt="BridgeMind-PTY Logo" />
+      BridgeMind‑PTY
+    </a>
+    <ul class="nav-links">
+      <li><a href="#features">Features</a></li>
+      <li><a href="#screenshots">Screenshots</a></li>
+      <li><a href="#keyboard">Shortcuts</a></li>
+      <li><a href="#agents">Agents</a></li>
+      <li><a href="#download">Download</a></li>
+    </ul>
+    <a class="nav-cta" href="#download" id="nav-dl-btn">⬇ Download v77.77.77</a>
+  </nav>
+
+  <!-- ── HERO ── -->
+  <section id="hero">
+    <div class="hero-badge">
+      <span class="dot"></span>
+      AI Agent Orchestration · Windows Desktop IDE
+    </div>
+    <h1>Orchestrate AI Agents.<br />Command the Terminal.</h1>
+    <p class="hero-sub">
+      BridgeMind‑PTY gives you a resizable grid of real pseudo-terminal panes.
+      Run Claude, Codex, Gemini, Pi, Antigravity — or any shell — simultaneously.
+      No context switching. No browser tab fatigue. Just pure parallel agent power.
+    </p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="#download" id="hero-dl-btn">
+        <span class="dl-icon">⬇</span> Download for Windows
+      </a>
+      <a class="btn-secondary" href="#features">Explore Features →</a>
+    </div>
+    <p class="hero-version">v77.77.77 · Windows 10/11 · Electron · Zero Cloud Lock-in</p>
+
+    <div class="hero-screenshot">
+      <div class="hero-screenshot-frame">
+        <img src="hero-app.png" alt="BridgeMind-PTY agent grid dashboard showing Claude, Codex, Pi, and Antigravity agents" />
+      </div>
+    </div>
+  </section>
+
+  <!-- ── STATS ── -->
+  <div class="section" style="padding-top: 2rem; padding-bottom: 0;">
+    <div class="stats-bar reveal">
+      <div class="stat-item">
+        <div class="stat-num">70+</div>
+        <div class="stat-label">Phases Shipped</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">∞</div>
+        <div class="stat-label">Parallel Panes</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">64 KB</div>
+        <div class="stat-label">Output Buffer Ring</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">638</div>
+        <div class="stat-label">Unit Tests Passing</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">8</div>
+        <div class="stat-label">Browser Tabs</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FEATURES ── -->
+  <section id="features" class="section">
+    <div class="reveal">
+      <div class="section-label">Core Features</div>
+      <h2>Everything you need to <span class="accent">orchestrate agents</span></h2>
+      <p class="section-desc">
+        BridgeMind‑PTY is purpose-built for developers running multiple AI coding agents in parallel.
+        Every feature is keyboard-first, zero-friction, and battle-tested.
+      </p>
+    </div>
+    <div class="features-grid">
+
+      <div class="feat-card reveal" style="--accent: var(--cyan);">
+        <div class="feat-icon">⚡</div>
+        <div class="feat-title">One-Click Agent Launch</div>
+        <div class="feat-desc">
+          Choose a pane kind: <code>claude</code>, <code>codex</code>, <code>shell</code>, or <code>cmd</code>.
+          Agents auto-launch once the shell prompt is live. Extend with custom agents in <code>agents.json</code>.
+        </div>
+        <div class="feat-tags">
+          <span class="tag">Claude</span><span class="tag">Codex</span>
+          <span class="tag v">Gemini</span><span class="tag g">Antigravity</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--violet);">
+        <div class="feat-icon violet">🖥</div>
+        <div class="feat-title">Real PTY Terminal Grid</div>
+        <div class="feat-desc">
+          Every pane is a genuine ConPTY-backed terminal via <code>node-pty</code>. Resize with
+          react-mosaic drag handles. Layouts and pane states persist across reboots.
+        </div>
+        <div class="feat-tags">
+          <span class="tag v">node-pty</span><span class="tag v">ConPTY</span><span class="tag">xterm.js</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--gold);">
+        <div class="feat-icon gold">🛰</div>
+        <div class="feat-title">PTY Survival</div>
+        <div class="feat-desc">
+          Switch workspaces and your background processes stay alive.
+          Switch back for an instant replay of the 64 KB output ring. Agents never die on tab switch.
+        </div>
+        <div class="feat-tags">
+          <span class="tag a">Background</span><span class="tag a">64KB Ring</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--green);">
+        <div class="feat-icon green">📊</div>
+        <div class="feat-title">Live Status Everywhere</div>
+        <div class="feat-desc">
+          Per-pane title dots: amber <em>starting</em>, green <em>running</em>, pulsing <em>working</em>,
+          red <em>exited</em>. Fleet status bar displays workspace/pane totals with attention-first rollup.
+        </div>
+        <div class="feat-tags">
+          <span class="tag g">Real-time</span><span class="tag g">Fleet Bar</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--cyan);">
+        <div class="feat-icon">🌐</div>
+        <div class="feat-title">Embedded Browser Panel</div>
+        <div class="feat-desc">
+          WebContentsView tabs (max 8) with URL bar, navigation history, and auto-detection of <code>localhost</code> ports.
+          Toggle detached Chromium DevTools with a single click.
+        </div>
+        <div class="feat-tags">
+          <span class="tag">WebContentsView</span><span class="tag">DevTools</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--violet);">
+        <div class="feat-icon violet">📁</div>
+        <div class="feat-title">Smart Workspaces</div>
+        <div class="feat-desc">
+          Each workspace is a repo directory with live git branch + dirty marker.
+          Drag-reorderable sidebar, recent workspaces history, and drag-and-drop folders from File Explorer.
+        </div>
+        <div class="feat-tags">
+          <span class="tag v">Git Badge</span><span class="tag v">Drag & Drop</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--amber);">
+        <div class="feat-icon gold">🔔</div>
+        <div class="feat-title">Exit Notifications & Jump</div>
+        <div class="feat-desc">
+          A pane dying in any background workspace triggers a native OS toast.
+          Clicking the toast focuses BridgeMind and jumps directly to the failed pane.
+        </div>
+        <div class="feat-tags">
+          <span class="tag a">OS Toast</span><span class="tag a">Jump-to-Pane</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--red);">
+        <div class="feat-icon red">🛡</div>
+        <div class="feat-title">Close-Guard + Pinning</div>
+        <div class="feat-desc">
+          Confirm modals guard every blast radius: single pane, workspace removal, and app quit.
+          Pinned panes (<kbd>Ctrl+Shift+U</kbd>) cannot be closed by accident.
+        </div>
+        <div class="feat-tags">
+          <span class="tag" style="color:var(--red);background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.2)">Protected</span>
+          <span class="tag a">Pinned</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--cyan);">
+        <div class="feat-icon">🔍</div>
+        <div class="feat-title">Incremental Search</div>
+        <div class="feat-desc">
+          Find-in-terminal highlight-as-you-type search over full scrollback buffer.
+          Fleet-wide search (<kbd>Ctrl+Shift+G</kbd>) lets you query output across all workspaces at once.
+        </div>
+        <div class="feat-tags">
+          <span class="tag">Fleet Search</span><span class="tag">Scrollback</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--violet);">
+        <div class="feat-icon violet">📋</div>
+        <div class="feat-title">Unified Command Palette</div>
+        <div class="feat-desc">
+          <kbd>Ctrl+Shift+P</kbd> opens a fuzzy-filtered palette over every app action,
+          workspace jump, and config toggle. Derived directly from the shortcut definitions.
+        </div>
+        <div class="feat-tags">
+          <span class="tag v">Palette</span><span class="tag v">Fuzzy Match</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--gold);">
+        <div class="feat-icon gold">💾</div>
+        <div class="feat-title">Session Export & Import</div>
+        <div class="feat-desc">
+          Export your complete workspace fleet to a JSON file.
+          Import safely regenerates all process IDs and restores grid arrangements seamlessly.
+        </div>
+        <div class="feat-tags">
+          <span class="tag a">Portable JSON</span><span class="tag a">Fleet Sync</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--green);">
+        <div class="feat-icon green">🌿</div>
+        <div class="feat-title">Built-in Git Diff Viewer</div>
+        <div class="feat-desc">
+          Click any workspace's branch badge for a read-only colorized <code>git diff HEAD</code> modal.
+          Executes safely via fixed-arg <code>execFile</code> without shell interpolation.
+        </div>
+        <div class="feat-tags">
+          <span class="tag g">Git Diff</span><span class="tag g">Safe Exec</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--cyan);">
+        <div class="feat-icon">📡</div>
+        <div class="feat-title">Broadcast Typing Mode</div>
+        <div class="feat-desc">
+          <kbd>Ctrl+Shift+A</kbd> broadcasts keystrokes to all active panes simultaneously (tmux synchronize-panes).
+          Pulsing amber indicator keeps you aware of broadcast state.
+        </div>
+        <div class="feat-tags">
+          <span class="tag">tmux-style</span><span class="tag">Multi-pane</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--violet);">
+        <div class="feat-icon violet">🔄</div>
+        <div class="feat-title">Intelligent Auto-Restart</div>
+        <div class="feat-desc">
+          Opt-in auto-restart brings crashed panes back to life while rate-limiting to prevent loops.
+          Explicit user exits remain terminated.
+        </div>
+        <div class="feat-tags">
+          <span class="tag v">Rate-limited</span><span class="tag v">Resilient</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--gold);">
+        <div class="feat-icon gold">🎨</div>
+        <div class="feat-title">Live Theming & Font Scaling</div>
+        <div class="feat-desc">
+          Instant dark/light theme switching with synchronized xterm color schemes.
+          Dynamic font scaling (<kbd>Ctrl+Shift+=/-</kbd>) and customizable scrollback depth.
+        </div>
+        <div class="feat-tags">
+          <span class="tag a">Dark/Light</span><span class="tag a">Live Sync</span>
+        </div>
+      </div>
+
+      <div class="feat-card reveal" style="--accent: var(--red);">
+        <div class="feat-icon red">🔐</div>
+        <div class="feat-title">Workspace Dangerous Mode</div>
+        <div class="feat-desc">
+          Per-workspace toggle launches Claude with <code>--dangerously-skip-permissions</code>.
+          Strictly scoped to selected workspaces — never globally enabled.
+        </div>
+        <div class="feat-tags">
+          <span class="tag" style="color:var(--red);background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.2)">Per-workspace</span>
+          <span class="tag a">Opt-in</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── SCREENSHOTS ── -->
+  <section id="screenshots" class="section">
+    <div class="reveal">
+      <div class="section-label">Gallery</div>
+      <h2>Designed for <span class="accent-v">deep flow</span></h2>
+      <p class="section-desc">
+        Take a look at the interface built from the ground up to orchestrate parallel agent fleets.
+      </p>
+    </div>
+    <div class="screenshots-row reveal">
+      <div class="ss-card">
+        <img src="hero-app.png" alt="BridgeMind-PTY multi-agent grid with Claude, Codex, Pi and Antigravity" />
+        <div class="ss-label">Multi-agent grid — Claude · Codex · Pi · Antigravity running in parallel</div>
+      </div>
+      <div class="ss-card">
+        <img src="screenshot-terminal.png" alt="BridgeMind-PTY terminal grid with browser panel" />
+        <div class="ss-label">Terminal grid + embedded browser panel with localhost preview</div>
+      </div>
+    </div>
+    <div class="screenshots-row reveal" style="margin-top: 2rem; grid-template-columns: 1fr;">
+      <div class="ss-card">
+        <img src="screenshot-sessions.png" alt="BridgeMind-PTY sessions browser" />
+        <div class="ss-label">Sessions browser — search, filter, and resume any past agent workflow session</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── TERMINAL DEMO ── -->
+  <section class="section" style="padding-top: 0;">
+    <div class="reveal">
+      <div class="section-label">Terminal Engine</div>
+      <h2>Real processes. Zero <span class="accent">compromise</span>.</h2>
+      <p class="section-desc">
+        Every pane is a genuine ConPTY-backed shell. Full ANSI color support, interactive prompts,
+        key sequences, and streaming agent execution.
+      </p>
+    </div>
+    <div class="terminal-demo reveal">
+      <div class="term-dots">
+        <div class="term-dot r"></div>
+        <div class="term-dot y"></div>
+        <div class="term-dot g"></div>
+      </div>
+      <div class="term-title">Pane 1 — claude · db-setup / main</div>
+      <div class="term-body">
+        <div><span class="t-prompt">● CLAUDE</span> <span style="color:#4ade80">● Working</span> · Sonnet 5</div>
+        <div class="t-out">⏱ 00:12:34 · db-setup / main</div>
+        <br/>
+        <div><span class="t-prompt">claude&gt;</span> <span class="t-cmd"> Analyze the authentication module and fix the JWT refresh bug</span></div>
+        <br/>
+        <div class="t-out">Reading src/auth/jwt.service.ts…</div>
+        <div class="t-out">Scanning middleware/auth.guard.ts…</div>
+        <div class="t-success">✓ Found issue: refresh token not invalidated on rotation</div>
+        <div class="t-out">Applying fix to jwt.service.ts (lines 142-158)…</div>
+        <div class="t-success">✓ Patch applied — running test suite…</div>
+        <div class="t-out">npm test auth.spec.ts</div>
+        <div class="t-success">✓ 24/24 tests passed (182ms)</div>
+        <br/>
+        <div><span class="t-prompt">claude&gt;</span> <span class="t-cursor"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── KEYBOARD SHORTCUTS ── -->
+  <section id="keyboard" class="section">
+    <div class="reveal">
+      <div class="section-label">Keyboard First</div>
+      <h2>Engineered for <span class="accent">speed</span></h2>
+      <p class="section-desc">
+        The dedicated <kbd>Ctrl+Shift</kbd> layer handles all window, pane, and agent management
+        without interfering with standard terminal <kbd>Ctrl+C</kbd> signals.
+      </p>
+    </div>
+    <div class="shortcuts-grid reveal">
+      <div class="shortcut-row"><span class="sc-label">New pane</span><kbd>Ctrl+Shift+T</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Duplicate focused</span><kbd>Ctrl+Shift+D</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Toggle browser</span><kbd>Ctrl+Shift+B</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Switch workspace</span><kbd>Ctrl+Shift+1–9</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Close pane (guarded)</span><kbd>Ctrl+Shift+W</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Cycle focus</span><kbd>Ctrl+Shift+[ / ]</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Zoom / un-zoom</span><kbd>Ctrl+Shift+Enter</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Find in terminal</span><kbd>Ctrl+Shift+F</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Rename pane</span><kbd>Ctrl+Shift+R</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Restart all exited</span><kbd>Ctrl+Shift+X</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Close all exited</span><kbd>Ctrl+Shift+E</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Clear buffer</span><kbd>Ctrl+Shift+L</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Save scrollback</span><kbd>Ctrl+Shift+S</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Command palette</span><kbd>Ctrl+Shift+P</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Broadcast typing</span><kbd>Ctrl+Shift+A</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Copy / Paste</span><kbd>Ctrl+Shift+C / V</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Reopen closed pane</span><kbd>Ctrl+Shift+Z</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Jump to pane</span><kbd>Ctrl+Shift+K</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Fleet output search</span><kbd>Ctrl+Shift+G</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Pin / Unpin pane</span><kbd>Ctrl+Shift+U</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Pane details</span><kbd>Ctrl+Shift+I</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Shortcuts cheat sheet</span><kbd>Ctrl+Shift+/</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Font scaling</span><kbd>Ctrl+Shift+= / -</kbd></div>
+      <div class="shortcut-row"><span class="sc-label">Sidebar filter</span><kbd>Ctrl+K</kbd></div>
+    </div>
+  </section>
+
+  <!-- ── AGENTS ── -->
+  <section id="agents" class="section" style="padding-top: 0;">
+    <div class="reveal">
+      <div class="section-label">Supported Agents</div>
+      <h2>Launch any <span class="accent-v">AI agent</span> in seconds</h2>
+      <p class="section-desc">
+        Native auto-detection and environment initialization for leading CLI coding agents.
+      </p>
+    </div>
+    <div class="agents-row reveal">
+      <div class="agent-card">
+        <div class="agent-icon">🟠</div>
+        <div class="agent-name">Claude Code</div>
+        <div class="agent-status">Built-in</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">🟡</div>
+        <div class="agent-name">OpenAI Codex</div>
+        <div class="agent-status">Built-in</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">🔵</div>
+        <div class="agent-name">Pi CLI</div>
+        <div class="agent-status">Built-in</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">🌈</div>
+        <div class="agent-name">Antigravity</div>
+        <div class="agent-status">Built-in</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">⚙️</div>
+        <div class="agent-name">Custom Agent</div>
+        <div class="agent-status" style="color:var(--cyan);">via agents.json</div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-icon">💻</div>
+        <div class="agent-name">PowerShell / CMD</div>
+        <div class="agent-status" style="color:var(--text-muted);">Native PTY</div>
+      </div>
+    </div>
+
+    <!-- ARCHITECTURE -->
+    <div style="margin-top: 4.5rem;" class="reveal">
+      <div class="section-label">Architecture</div>
+      <h2>Security by <span class="accent">design</span></h2>
+      <p class="section-desc">
+        The renderer never constructs or executes shell commands directly. Privileges are strictly isolated.
+      </p>
+    </div>
+    <div class="timeline reveal">
+      <div class="tl-item">
+        <div class="tl-dot done"></div>
+        <div class="tl-label done">Renderer (React + Zustand)</div>
+        <div class="tl-title">UI & State Orchestration</div>
+        <div class="tl-desc">WorkspaceSidebar · LayoutGrid · TerminalPane (xterm.js) · BrowserPanel · ActivityMonitor · urlDetector</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-label">IPC Preload Bridge</div>
+        <div class="tl-title">Strict Typed Contract</div>
+        <div class="tl-desc">JSON-serializable data structures · zero direct Node.js access in renderer window</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot done"></div>
+        <div class="tl-label done">Main Process (Node.js)</div>
+        <div class="tl-title">Privileged System Control</div>
+        <div class="tl-desc">PtyManager (node-pty, 64KB ring) · AutoLaunchTracker (allowlist) · GitService (fixed args execFile) · SessionStore · WebContentsView</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── DOWNLOAD ── -->
+  <section id="download">
+    <div class="download-inner">
+      <div class="reveal">
+        <div class="section-label">Get Started</div>
+        <h2>Ready to <span class="accent">supercharge</span> your workflow?</h2>
+        <p class="section-desc" style="margin: 1.2rem auto 0;">
+          Download the official BridgeMind‑PTY Windows installer. No account or subscription needed.
+        </p>
+      </div>
+      <div class="download-card reveal">
+        <div class="download-version">✓ Official Release v77.77.77</div>
+        <div class="download-title">BridgeMind‑PTY for Windows</div>
+        <div class="download-subtitle">Package: Swarminal77.77.exe · Architecture: x64 · OS: Windows 10/11</div>
+
+        <div class="download-info">
+          <span>🪟 Windows 10 / 11 (64-bit)</span>
+          <span>⚡ Electron 31 + React + ConPTY</span>
+          <span>🔒 Standalone Desktop App</span>
+          <span>📦 ~96 MB</span>
+        </div>
+
+        <a id="main-dl-btn"
+           class="btn-download"
+           href="Swarminal77.77.exe"
+           download="BridgeMind-PTY-Setup-v77.77.77.exe">
+          <span class="dl-icon">⬇</span>
+          Download Setup (v77.77.77 .exe)
+        </a>
+
+        <p style="margin-top: 1.5rem; font-size: .8rem; color: var(--text-dim);">
+          Direct download: <code style="font-family:var(--mono); font-size:.75rem; color:var(--cyan);">Swarminal77.77.exe</code> ·
+          SHA-256 verified build · Ready for GitHub Pages deployment
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FOOTER ── -->
+  <footer>
+    <div class="footer-brand">
+      <img src="Logo.png" alt="BridgeMind-PTY" />
+      BridgeMind‑PTY
+    </div>
+    <div class="footer-links">
+      <a href="#features">Features</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#keyboard">Shortcuts</a>
+      <a href="#agents">Agents</a>
+      <a href="#download">Download</a>
+    </div>
+    <p class="footer-copy">
+      Stack: Electron · electron-vite · React · TypeScript · xterm.js · node-pty · react-mosaic · Zustand
+      <br />
+      © 2026 BridgeMind‑PTY · AI Agent Orchestration Desktop IDE
+    </p>
+  </footer>
+
+  <!-- ── SCROLL REVEAL JS ── -->
+  <script>
+    const revealEls = document.querySelectorAll('.reveal');
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.1 });
+    revealEls.forEach(el => io.observe(el));
+
+    // Stagger grid animations
+    document.querySelectorAll('.features-grid, .shortcuts-grid').forEach(grid => {
+      [...grid.children].forEach((child, i) => {
+        child.style.transitionDelay = `${(i % 6) * 50}ms`;
+      });
+    });
+
+    // Active nav link highlight
+    const sections = document.querySelectorAll('section[id]');
+    const navLinks = document.querySelectorAll('.nav-links a');
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(sec => {
+        if (window.scrollY >= sec.offsetTop - 120) current = sec.getAttribute('id');
+      });
+      navLinks.forEach(a => {
+        a.style.color = a.getAttribute('href') === '#' + current ? 'var(--cyan)' : '';
+      });
+    }, { passive: true });
+  </script>
+</body>
+</html>
