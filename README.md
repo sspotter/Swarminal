@@ -2,7 +2,7 @@
 
 <img src="Logo.png" alt="Swarminal Logo" width="140" height="140" style="border-radius: 28px; box-shadow: 0 0 40px rgba(0,220,255,0.35);" />
 
-# ⚡ Swarminal (BridgeMind-PTY)
+# ⚡ Swarminal (Swarminal-Pty)
 
 ### The Next-Generation Multi-Agent Orchestration Desktop IDE
 
@@ -130,7 +130,7 @@ Swarminal provides native integration presets and extensible support for CLI age
      └──────────────┘└──────────────┘  └──────────────┘└──────────────┘
 ```
 
-Add any custom CLI agent via `%APPDATA%\BridgeMind-PTY\agents.json`:
+Add any custom CLI agent via `%APPDATA%\Swarminal-Pty\agents.json`:
 ```json
 [
   { "kind": "gemini", "command": "gemini" },
