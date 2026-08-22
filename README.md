@@ -1,166 +1,201 @@
-# BridgeMind‑PTY
+<div align="center">
 
-An agent‑orchestration desktop IDE: a resizable grid of independent terminal panes, each
-running a real pseudo‑terminal (PTY). Every pane can be a plain shell or auto‑launch an
-existing CLI coding agent (`claude`, `codex`). A workspace sidebar switches between repos;
-an embedded browser panel previews localhost — all without leaving the app.
+<img src="Logo.png" alt="Swarminal Logo" width="140" height="140" style="border-radius: 28px; box-shadow: 0 0 40px rgba(0,220,255,0.35);" />
 
-Inspired by BridgeMind / BridgeSpace. The key idea: **orchestrate CLI processes, not model
-calls** — each "agent" is an existing coding CLI running inside a terminal.
+# ⚡ Swarminal (BridgeMind-PTY)
 
-**Stack:** Electron · electron-vite + React + TypeScript · xterm.js + node-pty ·
-react-mosaic · Zustand · `WebContentsView` browser panel.
+### The Next-Generation Multi-Agent Orchestration Desktop IDE
 
-## Features (phases 0–70 shipped)
+[![GitHub Pages](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-00dcff?style=for-the-badge&logo=github)](https://sspotter.github.io/Swarminal/)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B%20%7C%20ConPTY-0972d3?style=for-the-badge&logo=windows)](https://sspotter.github.io/Swarminal/#download)
+[![Release](https://img.shields.io/badge/Release-v77.77.77-a855f7?style=for-the-badge&logo=electron)](https://sspotter.github.io/Swarminal/#download)
+[![License](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-- **Workspaces** — each workspace is a repo directory; panes default their `cwd` to it.
-  Sidebar rows show a live git branch + dirty marker (`main •`, 5 s poll) and a status
-  rollup dot; workspaces are removable (hover ✕) and **drag-reorderable** — position 1
-  is whatever you reach for with `Ctrl+Shift+1`. A removed workspace lands in a **recent
-  workspaces** menu (persisted, newest first) for one-click re-add, and right-clicking a
-  row opens a context menu: **Reveal in file manager** / **Copy path** / **Duplicate**
-  (same repo path, fresh fleet of panes). **Drag a folder from the OS file manager onto
-  the sidebar** to add it as a workspace, and a type-to-filter box narrows a long list.
-  A gear icon on each row opens a per-workspace settings popover.
-- **Terminal grid** — react-mosaic layout of N resizable panes, each a real ConPTY-backed
-  shell. New panes default to `cmd` (cmd.exe); the `shell` kind opens PowerShell 7
-  instead (Windows PowerShell fallback) if you want it. Workspaces, layout, and pane
-  config persist across restarts (`session.json` in userData, debounced writes).
-- **One-click agents** — pane kinds `cmd` / `shell` / `claude` / `codex`; agent panes auto-run the
-  CLI once the shell prompt is live. The kind→command mapping is an allowlist resolved in
-  the main process; the renderer can never inject a command. Extra agents can be registered
-  in `agents.json` in the app's userData directory:
-  `[{ "kind": "gemini", "command": "gemini" }]` (validated at startup; unknown kinds
-  degrade to a plain shell). A per-workspace **dangerous mode** toggle (gear popover or
-  context menu) launches that workspace's `claude` panes with
-  `--dangerously-skip-permissions` — opt-in per workspace, never global.
-- **PTY survival** — switching workspaces detaches the UI only: shells and agents keep
-  running in background workspaces, and switching back re-attaches with a replay of the
-  recent output ring (64 KB). PTYs die only on tile close, restart, workspace removal, or
-  app quit.
-- **Live status everywhere** — per-pane title-bar dot: amber `starting`, green `running`,
-  pulsing `working` (output in the last 2 s), red `exited` + exit code in the title. The
-  sidebar rolls panes up attention-first (a dead pane is never masked by a busy neighbor),
-  and background pane deaths are tracked via a global exit watcher. Exited panes get an
-  in-place **↻ Restart** button, and an opt-in **auto-restart** setting revives non-zero
-  exits by itself (rate-limited so a broken command can't spin-loop; a clean `exit` stays
-  dead). A slim **fleet status bar** footer shows workspace/pane totals with per-status
-  chips — clicking the exited chip cycles through workspaces that have dead panes.
-- **Browser panel** — `WebContentsView` tabs (max 8) with URL bar and
-  back/forward/reload; background tabs keep real navigation history. When a pane prints a
-  dev-server URL (`localhost` / `127.0.0.1` / `0.0.0.0`), a chip appears over the terminal;
-  one click opens it in the panel. A `</>` toolbar button toggles detached Chromium
-  DevTools for the active tab (console, network, DOM inspection of the preview).
-- **Keyboard-first pane control** — the `Ctrl+Shift` layer (bare `Ctrl` stays with the
-  shells): `T` new pane, `D` duplicate the focused pane (same kind — another `claude`
-  in one keystroke), `B` browser toggle, `1..9` switch workspace, `W` close the focused
-  pane (a **confirm modal guards panes that are actively working** — no more killing a
-  running agent with a mis-keyed combo), `[` / `]` cycle focus in layout order,
-  `Enter` zoom/un-zoom the focused pane
-  (a view — un-zoom restores the exact splits), `F` find-in-terminal, `R` rename the
-  focused pane, `X` restart every exited pane, `E` close every exited pane (the sweep to
-  `X`'s revive), `L` clear the focused terminal's buffer, `S` save the focused pane's
-  scrollback to a text file, `=` / `-` grow/shrink the terminal font app-wide (8–24 px,
-  persisted), `P` command palette, `A` broadcast typing to all panes (tmux
-  synchronize-panes; amber pill while armed, disarmed on workspace switch), `C` / `V`
-  copy the terminal selection / paste into the focused pane (bare `Ctrl+C` stays a
-  SIGINT), `Z` reopen the last closed pane (name/kind restored, fresh PTY), `K` jump to
-  any pane in any workspace by name, `G` search pane *output* across the whole fleet
-  ("which pane had that error"), `U` pin/unpin the focused pane, `I` toggle the pane
-  details panel (cwd, uptime, scrollback size, exit code), `/` shortcut
-  cheat sheet (drift-guarded by a unit test against the resolver). Focus follows clicks
-  and is marked with an accent border. Workspaces rename via double-click on the sidebar
-  name. The window title tracks the active workspace plus an app-wide `(N exited)`
-  attention prefix, so a backgrounded window still tells you agents died.
-- **Find-in-terminal** — incremental highlight-as-you-type search over a pane's scrollback
-  (`@xterm/addon-search`) with a match counter; `Enter`/`Shift+Enter` step, `Escape`
-  returns to the terminal.
-- **Git diff viewer** — click a workspace's branch badge for a read-only, colorized
-  `git diff HEAD` modal (falls back to `git diff` on fresh repos; capped at 512 KB). Same
-  security stance as the badge itself: fixed args via `execFile`, the renderer only ever
-  picks the directory.
-- **Exit notifications + history** — a pane dying in a background workspace raises a
-  desktop notification (clicking the OS toast focuses the window and jumps straight to
-  the dead pane), and the toolbar bell keeps a history (unread badge, capped at 50);
-  clicking an entry jumps to the pane itself, not just its workspace.
-- **Close-guard family** — every blast radius gets a confirm modal when it would kill
-  `working` panes: single pane (`Ctrl+Shift+W` / tile close), workspace removal
-  (sidebar ✕), app quit (window ✕ / Alt+F4), and session import (which replaces the
-  whole fleet). **Pinned panes** go further: 📌 a pane (context menu or `Ctrl+Shift+U`)
-  and every close path refuses outright — the menu's Close entry disappears, mosaic tile
-  close snaps back, workspace removal shows a Cancel-only modal — until it's unpinned.
-- **Session export / import** — toolbar buttons write the persisted session (workspaces,
-  panes, layout, browser tabs) to a portable JSON file and load one back. Import validates
-  the file, regenerates every id (import-after-export and double-import are safe), kills
-  the replaced PTYs, and swaps the fleet in; invalid files raise a notification.
-- **Command palette** — `Ctrl+Shift+P` opens a type-to-filter palette over every app
-  action (entries derive from the shortcut cheat sheet, so the two can't drift) plus
-  per-workspace switch entries and settings; arrows select, `Enter` runs.
-- **Pane context menu** — right-click a pane tile for Rename, Duplicate, Copy/Paste,
-  Clear buffer, Save scrollback, Reveal folder / Copy path (the pane's `cwd`), Restart
-  (exited panes), Pin/Unpin, and Close — the same guarded code paths as the keyboard
-  layer.
-- **Settings modal** — the toolbar gear opens live-applied, persisted settings:
-  font-size stepper (8–24 px), scrollback depth tiers (1k / 5k / 10k / 50k lines),
-  **light/dark theme** (CSS variables + every xterm, applied live), and the
-  auto-restart toggle.
+<p align="center">
+  <b>Run a fleet of autonomous CLI coding agents side-by-side in real ConPTY terminals.</b><br>
+  Built-in browser preview, instant keyboard control, live status monitors, and session persistence.
+</p>
 
-## Development
+[🌐 Live Website](https://sspotter.github.io/Swarminal/) • [⬇ Download v77.77.77](Swarminal77.77.exe) • [✨ Key Features](#-key-features) • [⌨ Keyboard Shortcuts](#-keyboard-shortcuts) • [🏗 Architecture](#-architecture)
 
-```sh
+---
+
+<img src="hero-app.png" alt="Swarminal Multi-Agent Grid" width="100%" style="border-radius: 12px; border: 1px solid rgba(0,220,255,0.2);" />
+
+</div>
+
+---
+
+## 🌟 Why Swarminal?
+
+Traditional IDEs treat AI as a single sidebar chatbot. **Swarminal** flips the model:
+
+> 💡 **"Orchestrate real CLI processes, not raw API model calls."**
+
+Every agent—whether **Claude Code**, **OpenAI Codex**, **Gemini CLI**, or **Pi**—runs inside its own independent, full-featured pseudo-terminal (`node-pty` / ConPTY). They execute commands, edit files, and build projects in parallel across multiple workspace repositories while you monitor progress in real time.
+
+---
+
+## ✨ Key Features
+
+<table>
+  <tr>
+    <td width="50%">
+      <h3>🚀 Resizable Terminal Fleet</h3>
+      <ul>
+        <li><b>React-Mosaic Layout:</b> Drag, split, and tile infinite terminal panes seamlessly.</li>
+        <li><b>Real PTY Engines:</b> ConPTY-backed Windows PowerShell 7, Command Prompt (<code>cmd</code>), or Bash.</li>
+        <li><b>PTY Survival:</b> Background workspace agents stay alive and processing when switching tabs.</li>
+      </ul>
+    </td>
+    <td width="50%">
+      <h3>🤖 1-Click Agent Launch</h3>
+      <ul>
+        <li><b>Zero Setup:</b> Dedicated pane presets for <code>claude</code>, <code>codex</code>, <code>gemini</code>, and <code>pi</code>.</li>
+        <li><b>Dangerous Mode (Opt-in):</b> Run unattended workflows with <code>--dangerously-skip-permissions</code> per workspace.</li>
+        <li><b>Custom Agent Registry:</b> Add any CLI tool via <code>agents.json</code>.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <h3>🌐 Embedded Browser Panel</h3>
+      <ul>
+        <li><b>Zero Context Switching:</b> Integrated <code>WebContentsView</code> preview panel with up to 8 tabs.</li>
+        <li><b>Smart Port Detection:</b> Auto-detects <code>localhost:[port]</code> links in terminal outputs with 1-click preview chips.</li>
+        <li><b>Integrated DevTools:</b> Toggle Chromium DevTools for console, network, and DOM inspection.</li>
+      </ul>
+    </td>
+    <td width="50%">
+      <h3>🛡️ Bulletproof Safety & Guards</h3>
+      <ul>
+        <li><b>Close-Guard Family:</b> Guard modals prevent killing busy agents on hotkey slips, pane closes, or app exit.</li>
+        <li><b>Pinned Panes (📌):</b> Lock critical long-running builds from accidental closes.</li>
+        <li><b>Session Persistence:</b> Workspaces, active panes, and browser tabs auto-save and restore seamlessly.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 📸 Screenshots & UI Tour
+
+<div align="center">
+
+### 🖥️ Multi-Terminal Agent Grid & Integrated Browser
+<img src="screenshot-terminal.png" alt="Terminal Grid with Browser" width="90%" style="border-radius: 8px; margin-bottom: 24px;" />
+
+### 🗂️ Sessions Browser & Workspace Hub
+<img src="screenshot-sessions.png" alt="Sessions Browser" width="90%" style="border-radius: 8px;" />
+
+</div>
+
+---
+
+## ⌨ Keyboard Shortcuts
+
+Swarminal is engineered for extreme keyboard velocity using a dedicated `Ctrl+Shift` modifier layer:
+
+| Shortcut | Action | Description |
+| :--- | :--- | :--- |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | **New Pane** | Spawns a new terminal pane in the active layout |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> | **Duplicate Pane** | Duplicates the focused pane with the same agent kind |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> | **Toggle Browser** | Opens or hides the live web preview panel |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>1..9</kbd> | **Switch Workspace** | Instant jump to workspace repository 1 through 9 |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>W</kbd> | **Close Pane** | Closes focused pane *(guarded by busy confirmation)* |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd> | **Zoom Pane** | Maximizes focused pane to full view; hit again to un-zoom |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | **Find in Terminal** | Incremental scrollback search with match counter |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> | **Command Palette** | Quick action palette with fuzzy search |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>A</kbd> | **Broadcast Typing** | Sends keyboard inputs to *all* active panes simultaneously |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>U</kbd> | **Pin / Unpin** | Pins pane to prevent closing under any circumstance |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> | **Restart Exited** | Revives all exited or crashed panes in the workspace |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>/</kbd> | **Cheat Sheet** | Opens the live interactive shortcut cheatsheet |
+
+---
+
+## 🤖 Supported Agent Ecosystem
+
+Swarminal provides native integration presets and extensible support for CLI agents:
+
+```
+                  ┌─────────────────────────────────────┐
+                  │          Swarminal Fleet            │
+                  └──────────────────┬──────────────────┘
+            ┌──────────────┬─────────┴────────┬──────────────┐
+            ▼              ▼                  ▼              ▼
+     ┌──────────────┐┌──────────────┐  ┌──────────────┐┌──────────────┐
+     │ Claude Code  ││ OpenAI Codex │  │  Gemini CLI  ││  Pi / Custom │
+     │ (Anthropic)  ││   (OpenAI)   │  │   (Google)   ││ (Inflection) │
+     └──────────────┘└──────────────┘  └──────────────┘└──────────────┘
+```
+
+Add any custom CLI agent via `%APPDATA%\BridgeMind-PTY\agents.json`:
+```json
+[
+  { "kind": "gemini", "command": "gemini" },
+  { "kind": "aider", "command": "aider --auto-commits" }
+]
+```
+
+---
+
+## 🏗 Architecture
+
+```
+renderer (React + TypeScript + Zustand)           main process (Node.js + Electron)
+┌─────────────────────────────────────────┐       ┌──────────────────────────────────────────────┐
+│ • WorkspaceSidebar (Git badge + dots)   │       │ • PtyManager (node-pty, 64KB ring replay)    │
+│ • LayoutGrid (react-mosaic splits)      │◄─────►│ • AutoLaunchTracker (secure agent allowlist) │
+│ • TerminalPane (xterm.js + WebGL)       │  IPC  │ • GitService (background status polling)     │
+│ • BrowserPanel (tab strip UI)           │ Bridge│ • SessionStore (debounced atomic JSON save)  │
+│ • AppStore (Zustand state management)   │       │ • BrowserPanelController (WebContentsView)   │
+└─────────────────────────────────────────┘       └──────────────────────────────────────────────┘
+```
+
+---
+
+## 💻 Tech Stack
+
+- **Desktop Framework:** [Electron](https://www.electronjs.org/) + [electron-vite](https://electron-vite.org/)
+- **UI Engine:** [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Zustand](https://github.com/pmndrs/zustand)
+- **Terminal & PTY:** [xterm.js](https://xtermjs.org/), [node-pty](https://github.com/microsoft/node-pty) (ConPTY)
+- **Window Splitting:** [react-mosaic](https://github.com/nomcopter/react-mosaic)
+- **Browser Automation:** Electron `WebContentsView` with DevTools inspection
+
+---
+
+## 🚀 Quick Start & Development
+
+### 1. Standalone Executable
+Download the latest Windows binary directly:
+👉 **[Download Swarminal77.77.exe](Swarminal77.77.exe)**
+
+### 2. Run from Source
+```bash
+# Clone the repository
+git clone https://github.com/sspotter/Swarminal.git
+cd Swarminal
+
+# Install dependencies
 npm install
-npm run dev        # electron-vite dev with HMR
-npm run typecheck  # tsc for node + web configs
-npm run lint       # eslint
-npm test           # vitest unit suites (main + renderer)
-npm run build      # typecheck + electron-vite build
-npm run test:e2e   # Playwright-for-Electron specs (run build first)
-npm run build:win  # packaged installer via electron-builder
+
+# Start local development server with HMR
+npm run dev
+
+# Run test suites
+npm test
+
+# Build packaged Windows installer
+npm run build:win
 ```
 
-E2E specs launch the built app with `BMPTY_E2E=1`, which seeds deterministic workspaces
-and keeps session persistence inert, so tests never clobber your real `session.json`.
+---
 
-## Architecture
+<div align="center">
 
-```
-renderer (React + zustand)                 main (Node)
-┌─────────────────────────────┐            ┌──────────────────────────────┐
-│ WorkspaceSidebar            │            │ PtyManager (node-pty,        │
-│  git badge · rollup dot     │  IPC via   │  flush coalescing, 64KB ring,│
-│ LayoutGrid (react-mosaic)   │◄──────────►│  attach-or-spawn)            │
-│  TerminalPane (xterm.js)    │  preload   │ AutoLaunchTracker (allowlist)│
-│   activityMonitor           │  bridge    │ GitService (fixed git query) │
-│   urlDetector               │            │ SessionStore (debounced JSON)│
-│ BrowserPanel (tab strip UI) │            │ BrowserPanelController       │
-│ useAppStore (single store)  │            │  (WebContentsView per tab)   │
-└─────────────────────────────┘            └──────────────────────────────┘
-```
+### Built with ❤️ for the Multi-Agent Era
 
-- `src/shared/types.ts` is the neutral contract both processes import; the layout tree is
-  JSON-serializable and independent of react-mosaic's types.
-- The renderer never supplies commands: PTY spawn uses the main process's shell pick, agent
-  launch is an allowlist, and `git status` runs with fixed args via `execFile` (no shell).
-- Runtime-only state (git info, pane restart generation, detected URLs) lives in separate
-  store maps so it never rides into the persisted session.
+[Website](https://sspotter.github.io/Swarminal/) • [Report Bug](https://github.com/sspotter/Swarminal/issues) • [Request Feature](https://github.com/sspotter/Swarminal/issues)
 
-## Docs
-
-- **[MVP design spec](docs/specs/2026-07-05-bridgemind-pty-mvp-design.md)** — architecture,
-  data model, phased build sequence, risks.
-- `docs/specs/` — one design doc per phase (persistence, agent launch, browser panel,
-  status detection, activity heuristics, git indicator, lifecycle controls, URL detection,
-  PTY survival, status rollup, exit notifications, agent registry, save dedupe, shortcuts,
-  activity hub, pane focus, terminal search, pane zoom, git diff viewer, shortcut help,
-  broadcast input, pane rename, workspace rename, restart-all-exited, window title,
-  browser devtools, clear terminal, duplicate pane, confirm-close guard, workspace
-  drag-reorder, session export/import, font-size controls, notifications center,
-  save scrollback, close-exited sweep, recent workspaces, workspace context menu,
-  settings modal, pane context menu, command palette, light/dark theme, auto-restart,
-  terminal copy/paste, drop-to-add workspace, fleet status bar, pane path menu, pane
-  details sidebar, reopen closed pane, cross-workspace pane jump, duplicate workspace,
-  sidebar filter, the workspace/quit/import close-guard family, notification pane jump,
-  cross-pane content search, native notification click-through, workspace dangerous
-  mode, workspace gear settings, pin panes).
-- `docs/superpowers/plans/` — the corresponding TDD implementation plans, checked off.
-- `docs/spike-findings.md` — Phase 0 node-pty/Electron spike results.
+</div>
